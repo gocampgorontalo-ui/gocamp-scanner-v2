@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GoCamp Roblox - Scan Absensi</title>
+    <script src="https://unpkg.com/html5-qrcode"></script>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px 15px;
+            text-align: center;
+        }
+        h1 {
+            font-size: 1.5rem;
+            color: #38bdf8;
+            margin-bottom: 8px;
+        }
+        p.subtitle {
+            font-size: 0.9rem;
+            color: #94a3b8;
+            margin-bottom: 20px;
+        }
+        #reader {
+            width: 100%;
+            max-width: 380px;
+            background-color: #1e293b;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 2px solid #334155;
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.5);
+        }
+        #status-box {
+            margin-top: 20px;
+            width: 100%;
+            max-width: 380px;
+            padding: 15px;
+            border-radius: 8px;
+            background-color: #1e293b;
+            border-left: 4px solid #38bdf8;
+            font-size: 0.95rem;
+            line-height: 1.4;
+            word-break: break-all;
+        }
+        .success {
+            border-left-color: #22c55e !important;
+            color: #4ade80;
+        }
+        .warning {
+            border-left-color: #f97316 !important;
+            color: #fb923c;
+        }
+        .error {
+            border-left-color: #ef4444 !important;
+            color: #f87171;
+        }
+        .loading {
+            border-left-color: #eab308 !important;
+            color: #fde047;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>GoCamp 1 Year Event</h1>
+    <p class="subtitle">Arahkan kamera ke QR Code Roblox Panitia/Peserta</p>
+
+    <div id="reader"></div>
+
+    <div id="status-box">
+        <span id="status-text">Menunggu pemindaian...</span>
+    </div>
+
+    <script>
+        // GANTI VALUE DI BAWAH DENGAN URL APPS SCRIPT ANDA DARI STEP 3
+        const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbw_GrSLBjXgxNY5cu9xZup-PqmY3IL1NM6lmBLbbIhtpqIOZnq7fokDCssqT7zqUrYUkA/exec";
+
+        let isScanning = true;
+        const statusBox = document.getElementById("status-box");
+        const statusText = document.getElementById("status-text");
+
+        function onScanSuccess(decodedText, decodedResult) {
+            if (!isScanning) return;
+            isScanning = false;
+
+            statusBox.className = "loading";
+            statusText.innerText = "Memproses & Mencari User Roblox...";
+
+            fetch(WEB_APP_URL, {
+                method: "POST",
+                body: JSON.stringify({ qrData: decodedText }),
+                headers: { "Content-Type": "text/plain;charset=utf-8" }
+            })
+            .then(res => res.json())
+            .then(response => {
+                if (response.result === "success") {
+                    statusBox.className = "success";
+                    statusText.innerText = "✅ BERHASIL DICATAT!\n" + response.user;
+                } else if (response.result === "duplicate") {
+                    statusBox.className = "warning";
+                    statusText.innerText = "⚠️ SUDAH ABSEN!\n" + response.message;
+                } else {
+                    statusBox.className = "error";
+                    statusText.innerText = "❌ Gagal: " + (response.message || "Error Server");
+                }
+                
+                setTimeout(() => {
+                    isScanning = true;
+                    statusBox.className = "";
+                    statusText.innerText = "Menunggu pemindaian...";
+                }, 3500);
+            })
+            .catch(err => {
+                statusBox.className = "error";
+                statusText.innerText = "❌ Error Jaringan/Koneksi";
+                setTimeout(() => {
+                    isScanning = true;
+                    statusBox.className = "";
+                    statusText.innerText = "Menunggu pemindaian...";
+                }, 3500);
+            });
+        }
+
+        // Inisialisasi Scanner Kamera Belakang
+        const html5QrCode = new Html5Qrcode("reader");
+        const config = { fps: 10, qrbox: { width: 220, height: 220 } };
+
+        Html5Qrcode.getCameras().then(devices => {
+            if (devices && devices.length) {
+                html5QrCode.start(
+                    { facingMode: "environment" },
+                    config,
+                    onScanSuccess
+                ).catch(err => {
+                    statusText.innerText = "❌ Gagal membuka kamera: " + err;
+                });
+            }
+        }).catch(err => {
+            statusText.innerText = "❌ Izin kamera ditolak atau tidak ditemukan.";
+        });
+    </script>
+</body>
+</html>
