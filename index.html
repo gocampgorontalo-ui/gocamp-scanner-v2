@@ -12,25 +12,25 @@
       background: #0f172a;
       color: #f8fafc;
       min-height: 100vh;
-      padding: 18px 14px 40px;
+      padding: 18px 14px 45px;
       display: flex;
       flex-direction: column;
       align-items: center;
     }
     .wrap {
       width: 100%;
-      max-width: 440px;
+      max-width: 450px;
     }
     .header {
       text-align: center;
-      margin-bottom: 14px;
+      margin-bottom: 12px;
     }
     .header h1 {
-      font-size: 1.35rem;
+      font-size: 1.32rem;
       color: #f472b6;
     }
     .header p {
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: #94a3b8;
       margin-top: 4px;
     }
@@ -42,7 +42,7 @@
       border: 1px solid #334155;
       border-radius: 10px;
       padding: 9px 12px;
-      font-size: 0.8rem;
+      font-size: 0.82rem;
       color: #cbd5e1;
       margin-bottom: 12px;
     }
@@ -61,26 +61,27 @@
       border: 2px solid #334155;
       background: #020617;
     }
-    .manual-row {
+    .search-row {
       display: flex;
       gap: 8px;
       margin-top: 10px;
     }
-    .manual-row input {
+    .search-row input,
+    .link-box select {
       flex: 1;
       padding: 9px 11px;
       border-radius: 8px;
       border: 1px solid #334155;
       background: #1e293b;
       color: #fff;
-      font-size: 0.9rem;
+      font-size: 0.88rem;
     }
     .btn {
       border: none;
       border-radius: 8px;
-      padding: 9px 13px;
+      padding: 9px 12px;
       font-weight: 700;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       cursor: pointer;
     }
     .btn-check { background: #ec4899; color: #fff; }
@@ -92,13 +93,18 @@
       color: #fff;
       padding: 10px;
     }
+    .btn-link {
+      background: #2563eb;
+      color: #fff;
+      white-space: nowrap;
+    }
     #status-box {
       margin-top: 14px;
       padding: 14px;
       border-radius: 10px;
       background: #1e293b;
       border-left: 5px solid #38bdf8;
-      font-size: 0.92rem;
+      font-size: 0.9rem;
       line-height: 1.45;
     }
     .st-ready { border-left-color: #38bdf8; color: #e2e8f0; }
@@ -111,9 +117,35 @@
     }
     .detail-list {
       margin-top: 8px;
-      font-size: 0.85rem;
+      font-size: 0.84rem;
       color: #f8fafc;
-      text-align: left;
+    }
+    .raw-chip {
+      display: inline-block;
+      margin-top: 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.65);
+      font-family: monospace;
+      font-size: 0.78rem;
+      color: #fde68a;
+      word-break: break-all;
+    }
+    .link-box {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px dashed rgba(254, 202, 202, 0.35);
+      display: none;
+    }
+    .link-box label {
+      display: block;
+      font-size: 0.8rem;
+      margin-bottom: 6px;
+      color: #fde68a;
+    }
+    .link-controls {
+      display: flex;
+      gap: 8px;
     }
   </style>
 </head>
@@ -121,7 +153,7 @@
   <div class="wrap">
     <div class="header">
       <h1>GoCamp Merch &amp; Check-In Scanner</h1>
-      <p>Scan QR/Barcode Roblox untuk cek status form &amp; merchandise</p>
+      <p>Fast scan barcode/QR Roblox • Cek status form &amp; merchandise</p>
     </div>
 
     <div class="meta-bar">
@@ -131,20 +163,31 @@
 
     <div id="reader"></div>
 
-    <div class="manual-row">
-      <input type="text" id="manualInput" placeholder="Ketik username Roblox jika kamera kendala..." />
+    <div class="search-row">
+      <input type="text" id="manualInput" placeholder="Cari username / display name / nama player..." />
       <button type="button" class="btn btn-check" id="manualCheckBtn">Cek</button>
     </div>
 
     <div id="status-box" class="st-ready">
       <div id="status-title">⚡ Scanner Siap (Fast Mode)</div>
-      <div id="status-body" style="margin-top: 4px; font-size: 0.86rem; color: #cbd5e1;">
+      <div id="status-body" style="margin-top: 4px; font-size: 0.85rem; color: #cbd5e1;">
         Arahkan kamera ke barcode/QR Roblox peserta.
       </div>
       <div id="status-detail" class="detail-list"></div>
+
       <button type="button" class="btn btn-claim" id="claimMerchBtn" style="display: none;">
         Tandai Merchandise Sudah Diterima
       </button>
+
+      <div class="link-box" id="linkBarcodeBox">
+        <label for="playerSelect">Sudah isi form tapi barcode beda? Pilih &amp; tautkan barcode ini:</label>
+        <div class="link-controls">
+          <select id="playerSelect">
+            <option value="">-- Pilih Player Terdaftar --</option>
+          </select>
+          <button type="button" class="btn btn-link" id="saveBarcodeLinkBtn">Tautkan</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -160,7 +203,6 @@
       serverTimestamp
     } from "https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js";
 
-    // Konfigurasi sama persis dengan Script Form.txt
     const firebaseConfig = {
       apiKey: "AIzaSyAHkA_6Jd38Rnw06gELvnXZYnQf07ooAH8",
       authDomain: "gocamp-gorontalo-event.firebaseapp.com",
@@ -175,12 +217,12 @@
     const db = getFirestore(app);
     const playersCol = collection(db, "gocamp_yearend_players");
 
-    // Cache lokal di memori agar pengecekan saat scan berlangsung instan
-    let registeredByUsername = new Map();
-    let lastDecodedValue = "";
-    let lastDecodedAt = 0;
-    let cooldownTimer = null;
+    let allPlayersCache = [];
+    let lastRawScan = "";
+    let lastScanAt = 0;
+    let activeRawCode = "";
     let currentMatchedPlayer = null;
+    let resetTimer = null;
 
     const dbCountEl = document.getElementById("dbCount");
     const statusBox = document.getElementById("status-box");
@@ -188,45 +230,74 @@
     const statusBody = document.getElementById("status-body");
     const statusDetail = document.getElementById("status-detail");
     const claimMerchBtn = document.getElementById("claimMerchBtn");
+    const linkBarcodeBox = document.getElementById("linkBarcodeBox");
+    const playerSelect = document.getElementById("playerSelect");
 
-    function normalizeKey(val) {
-      return String(val || "").trim().toLowerCase();
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = String(str ?? "");
+      return div.innerHTML;
     }
 
-    function extractRobloxUsername(rawText) {
-      const text = String(rawText || "").trim();
-      if (!text) return "";
-
-      const atMatch = text.match(/@([a-zA-Z0-9_]{3,20})/);
-      if (atMatch) return atMatch[1];
-
-      // Jika barcode berisi format "username|..." atau "roblox:username"
-      const pipeMatch = text.split("|")[0].trim();
-      return pipeMatch;
+    function normalizeClean(val) {
+      return String(val || "")
+        .trim()
+        .toLowerCase()
+        .replace(/^@+/, "");
     }
 
-    function rebuildIndex(docs) {
-      const map = new Map();
-      docs.forEach((d) => {
-        const data = { id: d.id, ...d.data() };
-        const uLower = normalizeKey(data.roblox_username_lower || data.roblox_username);
-        if (uLower) {
-          map.set(uLower, data);
-        }
+    function extractCandidates(rawText) {
+      const raw = String(rawText || "").trim();
+      const set = new Set();
+      if (!raw) return [];
+
+      set.add(normalizeClean(raw));
+
+      const urlMatch = raw.match(/roblox\.com\/users\/(\d+)/i);
+      if (urlMatch) {
+        set.add(urlMatch[1]);
+        set.add("userid:" + urlMatch[1]);
+      }
+
+      raw.split(/[|,/]/).forEach((part) => {
+        const clean = normalizeClean(part);
+        if (clean) set.add(clean);
       });
-      registeredByUsername = map;
-      dbCountEl.textContent = String(docs.length);
+
+      return Array.from(set);
     }
 
-    // Listener realtime agar data form selalu sinkron
+    function populatePlayerSelect(players) {
+      const sorted = [...players].sort((a, b) =>
+        String(a.roblox_username || a.nama || "").localeCompare(
+          String(b.roblox_username || b.nama || ""),
+          "id"
+        )
+      );
+      playerSelect.innerHTML =
+        '<option value="">-- Pilih Player Terdaftar --</option>' +
+        sorted
+          .map((p) => {
+            const label = `${p.roblox_username || "-"} (${p.display_name || p.nama || "-"})`;
+            return `<option value="${escapeHtml(p.id)}">${escapeHtml(label)}</option>`;
+          })
+          .join("");
+    }
+
+    function updatePlayersCache(docs) {
+      allPlayersCache = docs.map((d) => ({ id: d.id, ...d.data() }));
+      dbCountEl.textContent = String(allPlayersCache.length);
+      populatePlayerSelect(allPlayersCache);
+    }
+
     onSnapshot(playersCol, (snap) => {
-      rebuildIndex(snap.docs);
+      updatePlayersCache(snap.docs);
     });
 
     document.getElementById("syncBtn").addEventListener("click", async () => {
       const snap = await getDocs(playersCol);
-      rebuildIndex(snap.docs);
-      setReadyState("Data form berhasil disinkronkan.");
+      updatePlayersCache(snap.docs);
+      setReadyState("Data pendaftar form sudah disinkronkan.");
     });
 
     function beep(freq = 880, duration = 0.12) {
@@ -246,76 +317,115 @@
 
     function setReadyState(note = "Arahkan kamera ke barcode/QR Roblox peserta.") {
       currentMatchedPlayer = null;
+      activeRawCode = "";
       claimMerchBtn.style.display = "none";
+      linkBarcodeBox.style.display = "none";
       statusBox.className = "st-ready";
       statusTitle.textContent = "⚡ Scanner Siap (Fast Mode)";
       statusBody.textContent = note;
       statusDetail.innerHTML = "";
     }
 
-    function evaluateScan(rawDecoded) {
-      const now = Date.now();
-      const cleaned = extractRobloxUsername(rawDecoded);
-      if (!cleaned) return;
+    function findPlayerMatch(rawInput) {
+      const candidates = extractCandidates(rawInput);
+      if (candidates.length === 0) return null;
 
-      // Cegah double trigger pada barcode yang sama dalam 1.8 detik
-      if (cleaned === lastDecodedValue && now - lastDecodedAt < 1800) {
+      // 1. Cocok persis pada username, display name, barcode tersimpan, atau user id
+      for (const p of allPlayersCache) {
+        const exactFields = [
+          normalizeClean(p.roblox_username_lower || p.roblox_username),
+          normalizeClean(p.display_name_lower || p.display_name),
+          normalizeClean(p.scanned_barcode_code),
+          normalizeClean(p.roblox_user_id)
+        ].filter(Boolean);
+
+        if (exactFields.some((f) => candidates.includes(f))) {
+          return { player: p, mode: "exact" };
+        }
+      }
+
+      // 2. Pencocokan fleksibel pada nama / username
+      for (const p of allPlayersCache) {
+        const uClean = normalizeClean(p.roblox_username);
+        const nClean = normalizeClean(p.nama);
+        if (
+          (uClean && candidates.some((c) => c.includes(uClean) || uClean.includes(c))) ||
+          (nClean && candidates.includes(nClean))
+        ) {
+          return { player: p, mode: "fuzzy" };
+        }
+      }
+
+      return null;
+    }
+
+    function handleScanOrQuery(rawValue, options = { fromCamera: false }) {
+      const cleanedRaw = String(rawValue || "").trim();
+      if (!cleanedRaw) return;
+
+      const now = Date.now();
+      if (options.fromCamera && cleanedRaw === lastRawScan && now - lastScanAt < 1800) {
         return;
       }
-      lastDecodedValue = cleaned;
-      lastDecodedAt = now;
+      if (options.fromCamera) {
+        lastRawScan = cleanedRaw;
+        lastScanAt = now;
+      }
 
-      if (cooldownTimer) clearTimeout(cooldownTimer);
+      if (resetTimer) clearTimeout(resetTimer);
+      activeRawCode = cleanedRaw;
 
-      const key = normalizeKey(cleaned);
-      const match = registeredByUsername.get(key);
+      const found = findPlayerMatch(cleanedRaw);
 
-      if (!match) {
-        // BELUM MENGISI FORM -> NOTIF MERCHANDISE GOCAMP
+      if (!found) {
         currentMatchedPlayer = null;
         claimMerchBtn.style.display = "none";
+        linkBarcodeBox.style.display = "block";
         statusBox.className = "st-merch-alert";
         statusTitle.textContent = "❌ BELUM ISI FORM — MERCHANDISE GOCAMP";
         statusBody.innerHTML =
-          `Player <strong>@${escapeHtml(cleaned)}</strong> belum mendaftar / mengisi form GoCamp, sehingga <strong>belum dapat mengambil merchandise GoCamp</strong>.`;
+          `Data/barcode ini belum terdaftar di form GoCamp, sehingga <strong>belum bisa mendapat merchandise GoCamp</strong>.` +
+          `<br><span class="raw-chip">Terbaca: ${escapeHtml(cleanedRaw)}</span>`;
         statusDetail.innerHTML =
-          `<div>• Arahkan player mengisi form pendaftaran terlebih dahulu.</div>`;
-        beep(240, 0.22);
-
-        cooldownTimer = setTimeout(() => setReadyState(), 3200);
+          `<div>• Pastikan player sudah mengisi form pendaftaran GoCamp.</div>`;
+        beep(230, 0.22);
         return;
       }
 
-      // SUDAH TERDAFTAR DI FORM
-      currentMatchedPlayer = match;
-      const alreadyClaimed = Boolean(match.merch_claimed);
+      const p = found.player;
+      currentMatchedPlayer = p;
+      linkBarcodeBox.style.display = "none";
+      const alreadyClaimed = Boolean(p.merch_claimed);
 
       if (alreadyClaimed) {
         statusBox.className = "st-warn";
         statusTitle.textContent = "⚠️ SUDAH AMBIL MERCHANDISE";
         statusBody.innerHTML =
-          `<strong>${escapeHtml(match.nama || "-")}</strong> (<code>@${escapeHtml(match.roblox_username)}</code>) sudah tercatat menerima merchandise.`;
+          `<strong>${escapeHtml(p.nama || "-")}</strong> (<code>@${escapeHtml(p.roblox_username || "-")}</code>) sudah tercatat menerima merchandise GoCamp.`;
         claimMerchBtn.style.display = "none";
         beep(520, 0.14);
       } else {
         statusBox.className = "st-ok";
-        statusTitle.textContent = "✅ TERDAFTAR DI FORM — LAYAK MERCHANDISE";
+        statusTitle.textContent =
+          found.mode === "fuzzy"
+            ? "✅ COCOK (CEK ULANG) — LAYAK MERCHANDISE"
+            : "✅ TERDAFTAR DI FORM — LAYAK MERCHANDISE";
         statusBody.innerHTML =
-          `<strong>${escapeHtml(match.nama || "-")}</strong> (<code>@${escapeHtml(match.roblox_username)}</code>) valid mengisi form GoCamp.`;
+          `<strong>${escapeHtml(p.nama || "-")}</strong> (<code>@${escapeHtml(p.roblox_username || "-")}</code>) terdaftar di form GoCamp.`;
         claimMerchBtn.style.display = "block";
         beep(980, 0.12);
       }
 
       statusDetail.innerHTML = `
-        <div>• Display Name: <strong>${escapeHtml(match.display_name || "-")}</strong></div>
-        <div>• Grup In-Game: <strong>${escapeHtml(match.grup_in_game || "-")}</strong></div>
-        <div>• Nginap Villa: <strong>${escapeHtml(match.nginap || "-")}</strong></div>
+        <div>• Display Name: <strong>${escapeHtml(p.display_name || "-")}</strong></div>
+        <div>• Grup In-Game: <strong>${escapeHtml(p.grup_in_game || "-")}</strong></div>
+        <div>• Nginap Villa: <strong>${escapeHtml(p.nginap || "-")}</strong></div>
+        <span class="raw-chip">Kode: ${escapeHtml(cleanedRaw)}</span>
       `;
 
-      cooldownTimer = setTimeout(() => {
-        if (!alreadyClaimed) return; // biarkan panitia lihat info sebelum scan berikutnya
-        setReadyState();
-      }, 3500);
+      if (alreadyClaimed) {
+        resetTimer = setTimeout(() => setReadyState(), 3200);
+      }
     }
 
     claimMerchBtn.addEventListener("click", async () => {
@@ -323,37 +433,59 @@
       claimMerchBtn.disabled = true;
       claimMerchBtn.textContent = "Menyimpan...";
       try {
-        await updateDoc(doc(db, "gocamp_yearend_players", currentMatchedPlayer.id), {
+        const patch = {
           merch_claimed: true,
           merch_claimed_at: serverTimestamp()
-        });
+        };
+        if (activeRawCode && !currentMatchedPlayer.scanned_barcode_code) {
+          patch.scanned_barcode_code = activeRawCode;
+        }
+        await updateDoc(doc(db, "gocamp_yearend_players", currentMatchedPlayer.id), patch);
         statusBox.className = "st-ok";
-        statusTitle.textContent = "🎁 MERCHANDISE TERCOCOKKAN";
-        statusBody.textContent = `Pengambilan merchandise untuk @${currentMatchedPlayer.roblox_username} berhasil dicatat.`;
+        statusTitle.textContent = "🎁 MERCHANDISE TERCATAT";
+        statusBody.textContent = `Merchandise untuk ${currentMatchedPlayer.roblox_username} berhasil ditandai sudah diterima.`;
         claimMerchBtn.style.display = "none";
-        setTimeout(() => setReadyState(), 2000);
+        resetTimer = setTimeout(() => setReadyState(), 2000);
       } catch {
-        statusBody.textContent = "Gagal mencatat pengambilan merchandise. Cek Firestore Rules.";
+        statusBody.textContent = "Gagal memperbarui status merchandise. Cek Firestore Rules.";
       } finally {
         claimMerchBtn.disabled = false;
         claimMerchBtn.textContent = "Tandai Merchandise Sudah Diterima";
       }
     });
 
-    document.getElementById("manualCheckBtn").addEventListener("click", () => {
-      const val = document.getElementById("manualInput").value;
-      if (!val.trim()) return;
-      lastDecodedValue = ""; // izinkan cek manual berulang
-      evaluateScan(val);
+    document.getElementById("saveBarcodeLinkBtn").addEventListener("click", async () => {
+      const selectedId = playerSelect.value;
+      if (!selectedId || !activeRawCode) return;
+
+      const targetPlayer = allPlayersCache.find((x) => x.id === selectedId);
+      if (!targetPlayer) return;
+
+      try {
+        await updateDoc(doc(db, "gocamp_yearend_players", selectedId), {
+          scanned_barcode_code: activeRawCode
+        });
+        beep(920, 0.12);
+        // Langsung tampilkan status player yang baru ditautkan
+        handleScanOrQuery(activeRawCode, { fromCamera: false });
+      } catch {
+        statusBody.textContent = "Gagal menautkan barcode. Cek Firestore Rules.";
+      }
     });
 
-    function escapeHtml(str) {
-      const div = document.createElement("div");
-      div.textContent = String(str ?? "");
-      return div.innerHTML;
-    }
+    document.getElementById("manualCheckBtn").addEventListener("click", () => {
+      const qVal = document.getElementById("manualInput").value.trim();
+      if (!qVal) return;
+      handleScanOrQuery(qVal, { fromCamera: false });
+    });
 
-    // Fast Scan Config
+    document.getElementById("manualInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        document.getElementById("manualCheckBtn").click();
+      }
+    });
+
     const scanner = new Html5Qrcode("reader", { verbose: false });
     const fastConfig = {
       fps: 24,
@@ -370,12 +502,12 @@
     scanner.start(
       { facingMode: "environment" },
       fastConfig,
-      (decodedText) => evaluateScan(decodedText),
+      (decodedText) => handleScanOrQuery(decodedText, { fromCamera: true }),
       () => {}
     ).catch((err) => {
       statusBox.className = "st-warn";
       statusTitle.textContent = "Kamera Tidak Aktif";
-      statusBody.textContent = `Gunakan input manual di atas (${err}). Pastikan akses lewat HTTPS / localhost.`;
+      statusBody.textContent = `Gunakan pencarian manual di atas (${err}). Pastikan halaman dibuka via HTTPS atau localhost.`;
     });
   </script>
 </body>
