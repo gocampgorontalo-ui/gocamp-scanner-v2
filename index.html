@@ -21,22 +21,15 @@
         .header { margin-bottom: 16px; }
         h1 { font-size: 1.4rem; color: #38bdf8; letter-spacing: 0.5px; }
         p.subtitle { font-size: 0.85rem; color: #94a3b8; margin-top: 4px; }
-        
-        /* Layar Blokir Anti-Eksploit */
-        #locked-screen {
-            display: none;
-            background: #1e1b2e;
-            border: 2px solid #ef4444;
-            padding: 30px 20px;
-            border-radius: 16px;
-            max-width: 380px;
-            margin-top: 40px;
-        }
-        #locked-screen h2 { color: #f87171; margin-bottom: 10px; font-size: 1.2rem; }
-        #locked-screen p { color: #cbd5e1; font-size: 0.9rem; line-height: 1.5; }
 
         /* Area Scanner Utama */
-        #app-container { width: 100%; max-width: 400px; display: none; flex-direction: column; align-items: center; }
+        #app-container { 
+            width: 100%; 
+            max-width: 400px; 
+            display: flex; 
+            flex-direction: column; 
+            align-items: center; 
+        }
         #reader {
             width: 100%;
             background-color: #1e293b;
@@ -76,11 +69,6 @@
 </head>
 <body>
 
-    <div id="locked-screen">
-        <h2>⛔ AKSES DITOLAK</h2>
-        <p>Link scanner tidak valid atau tidak memiliki kunci otorisasi panitia. Silakan minta link resmi dari Koordinator Lapangan.</p>
-    </div>
-
     <div id="app-container">
         <div class="header">
             <h1>GoCamp Fast Scanner</h1>
@@ -99,30 +87,10 @@
     </div>
 
     <script>
-        // ==========================================
-        // KONFIGURASI KEAMANAN & SERVER
-        // ==========================================
         const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbztN8gdMlQRts_6XZZq0Oxqg_GLRGwuozAFojLboHAvM7MWLV8icWB6Qyq5etW1a4-zJw/exec";
-        
-        // KUNCI RAHASIA LINK (Ganti sesuai keinginan Anda)
-        // Contoh cara buka link: https://username.github.io/repo/?token=GOCAMP2026VIP
-        const SECRET_ACCESS_TOKEN = "pengurusevent"; 
 
         // ==========================================
-        // 1. VALIDASI LINK ANTI-EKSPLOIT
-        // ==========================================
-        const urlParams = new URLSearchParams(window.location.search);
-        const userToken = urlParams.get('token');
-
-        if (userToken !== SECRET_ACCESS_TOKEN) {
-            document.getElementById("locked-screen").style.display = "block";
-            throw new Error("Unauthorized Access"); // Hentikan seluruh eksekusi script
-        } else {
-            document.getElementById("app-container").style.display = "flex";
-        }
-
-        // ==========================================
-        // 2. AUDIO FEEDBACK (TANPA FILE EKSTERNAL)
+        // 1. AUDIO FEEDBACK
         // ==========================================
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playTone(type) {
@@ -133,7 +101,7 @@
             gain.connect(audioCtx.destination);
 
             if (type === 'success') {
-                osc.frequency.setValueAtTime(880, audioCtx.currentTime); // Nada tinggi (Beep)
+                osc.frequency.setValueAtTime(880, audioCtx.currentTime);
                 osc.frequency.setValueAtTime(1174.66, audioCtx.currentTime + 0.08);
                 gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
                 osc.start();
@@ -141,14 +109,14 @@
                 if (navigator.vibrate) navigator.vibrate(100);
             } else if (type === 'warning') {
                 osc.type = 'triangle';
-                osc.frequency.setValueAtTime(300, audioCtx.currentTime); // Nada rendah ganda
+                osc.frequency.setValueAtTime(300, audioCtx.currentTime);
                 gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
                 osc.start();
                 osc.stop(audioCtx.currentTime + 0.25);
                 if (navigator.vibrate) navigator.vibrate([100, 50, 100]);
             } else {
                 osc.type = 'sawtooth';
-                osc.frequency.setValueAtTime(180, audioCtx.currentTime); // Nada error
+                osc.frequency.setValueAtTime(180, audioCtx.currentTime);
                 gain.gain.setValueAtTime(0.25, audioCtx.currentTime);
                 osc.start();
                 osc.stop(audioCtx.currentTime + 0.35);
@@ -157,7 +125,7 @@
         }
 
         // ==========================================
-        // 3. FAST SCAN & ANTI-DOUBLE SCAN LOGIC
+        // 2. FAST SCAN & ANTI-DOUBLE SCAN LOGIC
         // ==========================================
         let isProcessing = false;
         let lastScannedRaw = "";
@@ -171,13 +139,12 @@
         const statusText = document.getElementById("status-text");
         const scanCountEl = document.getElementById("scan-count");
 
-        // Ekstrak ID Roblox dari URL maupun angka mentah
         function extractRobloxId(text) {
             const match = text.match(/users\/(\d+)/i) || text.match(/^(\d+)$/);
             return match ? match[1] : null;
         }
 
-        function resetScanner(delay = 2000) {
+        function resetScanner(delay = 1800) {
             setTimeout(() => {
                 isProcessing = false;
                 statusBox.className = "";
@@ -188,7 +155,6 @@
         function onScanSuccess(decodedText) {
             const now = Date.now();
 
-            // Blokir jika sedang memproses atau QR yang sama persis terbaca ulang < 3 detik
             if (isProcessing) return;
             if (decodedText === lastScannedRaw && (now - lastScanTime) < 3000) return;
 
@@ -216,7 +182,6 @@
                 return;
             }
 
-            // Kunci proses dan kirim ke Google Apps Script
             isProcessing = true;
             lastScannedRaw = decodedText;
             lastScanTime = now;
@@ -228,25 +193,24 @@
                 method: "POST",
                 body: JSON.stringify({ 
                     qrData: decodedText,
-                    robloxId: robloxId,
-                    token: userToken // Kirim token ke server untuk validasi ganda
+                    robloxId: robloxId
                 }),
                 headers: { "Content-Type": "text/plain;charset=utf-8" }
             })
             .then(res => res.json())
             .then(response => {
                 if (response.result === "success") {
-                    scannedCache.add(robloxId); // Simpan ke memori anti-double scan
+                    scannedCache.add(robloxId);
                     sessionCount++;
                     scanCountEl.innerText = sessionCount;
 
                     playTone('success');
                     statusBox.className = "success";
                     statusText.innerHTML = `<strong>✅ ABSENSI BERHASIL!</strong><br>Display: <b>${response.displayName}</b><br>User: @${response.username}`;
-                    resetScanner(1800); // Fast reset (1.8 detik siap scan lagi)
+                    resetScanner(1800);
                 } 
                 else if (response.result === "duplicate") {
-                    scannedCache.add(robloxId); // Sinkronkan cache jika sudah di-scan panitia lain
+                    scannedCache.add(robloxId);
                     playTone('warning');
                     statusBox.className = "warning";
                     statusText.innerHTML = `<strong>⚠️ SUDAH TERDAFTAR!</strong><br>${response.message}`;
@@ -262,7 +226,7 @@
             .catch(() => {
                 playTone('error');
                 statusBox.className = "error";
-                statusText.innerHTML = "<strong>❌ KONEKSI TERPUTUS</strong><br>Periksa sinyal internet HP Pengurus.";
+                statusText.innerHTML = "<strong>❌ KONEKSI TERPUTUS</strong><br>Periksa sinyal internet HP panitia.";
                 resetScanner(2500);
             });
         }
@@ -274,7 +238,7 @@
         });
 
         const config = { 
-            fps: 25, // Tinggi untuk fast scan
+            fps: 25,
             qrbox: { width: 250, height: 250 },
             aspectRatio: 1.0
         };
