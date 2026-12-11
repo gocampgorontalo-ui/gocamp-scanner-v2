@@ -18,17 +18,16 @@
             padding: 16px;
             text-align: center;
         }
-        .header { margin-bottom: 16px; }
+        .header { margin-bottom: 14px; }
         h1 { font-size: 1.4rem; color: #38bdf8; letter-spacing: 0.5px; }
         p.subtitle { font-size: 0.85rem; color: #94a3b8; margin-top: 4px; }
 
-        /* Area Scanner Utama */
-        #app-container { 
-            width: 100%; 
-            max-width: 400px; 
-            display: flex; 
-            flex-direction: column; 
-            align-items: center; 
+        #app-container {
+            width: 100%;
+            max-width: 400px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
         }
         #reader {
             width: 100%;
@@ -48,6 +47,7 @@
             font-size: 0.95rem;
             line-height: 1.5;
             transition: all 0.2s ease;
+            word-break: break-word;
         }
         .counter-badge {
             margin-top: 12px;
@@ -60,7 +60,6 @@
         }
         .counter-badge span { color: #38bdf8; font-weight: bold; }
 
-        /* State Colors */
         .success { border-left-color: #22c55e !important; background-color: #052e16 !important; color: #4ade80; }
         .warning { border-left-color: #f59e0b !important; background-color: #451a03 !important; color: #fbbf24; }
         .error   { border-left-color: #ef4444 !important; background-color: #450a0a !important; color: #f87171; }
@@ -89,9 +88,6 @@
     <script>
         const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbztN8gdMlQRts_6XZZq0Oxqg_GLRGwuozAFojLboHAvM7MWLV8icWB6Qyq5etW1a4-zJw/exec";
 
-        // ==========================================
-        // 1. AUDIO FEEDBACK
-        // ==========================================
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playTone(type) {
             if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -124,15 +120,10 @@
             }
         }
 
-        // ==========================================
-        // 2. FAST SCAN & ANTI-DOUBLE SCAN LOGIC
-        // ==========================================
         let isProcessing = false;
         let lastScannedRaw = "";
         let lastScanTime = 0;
         let sessionCount = 0;
-
-        // Cache lokal di memori HP untuk menolak double scan dalam 0ms
         const scannedCache = new Set();
 
         const statusBox = document.getElementById("status-box");
@@ -140,11 +131,21 @@
         const scanCountEl = document.getElementById("scan-count");
 
         function extractRobloxId(text) {
-            const match = text.match(/users\/(\d+)/i) || text.match(/^(\d+)$/);
+            const match = text.match(/users\/(\d+)/i) || text.match(/[?&](?:userId|userid|id)=(\d+)/i) || text.match(/^(\d+)$/);
             return match ? match[1] : null;
         }
 
-        function resetScanner(delay = 1800) {
+        function extractUsername(text) {
+            const atMatch = text.match(/@([a-zA-Z0-9_]{2,20})/);
+            if (atMatch) return atMatch[1];
+            const clean = text.trim();
+            if (/^[a-zA-Z0-9_]{3,20}$/.test(clean) && !/^\d+$/.test(clean)) {
+                return clean;
+            }
+            return null;
+        }
+
+        function resetScanner(delay = 1500) {
             setTimeout(() => {
                 isProcessing = false;
                 statusBox.className = "";
@@ -154,90 +155,87 @@
 
         function onScanSuccess(decodedText) {
             const now = Date.now();
+            const rawText = String(decodedText || "").trim();
 
+            if (!rawText) return;
             if (isProcessing) return;
-            if (decodedText === lastScannedRaw && (now - lastScanTime) < 3000) return;
+            if (rawText === lastScannedRaw && (now - lastScanTime) < 2500) return;
 
-            const robloxId = extractRobloxId(decodedText.trim());
-            if (!robloxId) {
-                isProcessing = true;
-                lastScannedRaw = decodedText;
-                lastScanTime = now;
-                playTone('error');
-                statusBox.className = "error";
-                statusText.innerHTML = "<strong>❌ QR TIDAK VALID</strong><br>Bukan QR Code profil Roblox!";
-                resetScanner(2000);
-                return;
-            }
+            const robloxId = extractRobloxId(rawText);
+            const usernameHint = extractUsername(rawText);
+            const cacheKey = robloxId || (usernameHint ? "user:" + usernameHint.toLowerCase() : "raw:" + rawText);
 
-            // Cek Anti-Double Scan Instan (Client-Side Cache)
-            if (scannedCache.has(robloxId)) {
+            if (scannedCache.has(cacheKey)) {
                 isProcessing = true;
-                lastScannedRaw = decodedText;
+                lastScannedRaw = rawText;
                 lastScanTime = now;
                 playTone('warning');
                 statusBox.className = "warning";
-                statusText.innerHTML = `<strong>⚠️ SUDAH ABSEN!</strong><br>ID ${robloxId} sudah tercatat sebelumnya.`;
-                resetScanner(2000);
+                statusText.innerHTML = `<strong>⚠️ SUDAH ABSEN!</strong><br>Data ini sudah tercatat pada sesi ini.`;
+                resetScanner(1600);
                 return;
             }
 
             isProcessing = true;
-            lastScannedRaw = decodedText;
+            lastScannedRaw = rawText;
             lastScanTime = now;
 
             statusBox.className = "loading";
-            statusText.innerHTML = `<strong>⏳ MEMVERIFIKASI...</strong><br>Mengambil data Roblox ID: ${robloxId}`;
+            statusText.innerHTML = `<strong>⏳ MEMVERIFIKASI...</strong><br>Mengambil data Roblox...`;
 
             fetch(WEB_APP_URL, {
                 method: "POST",
-                body: JSON.stringify({ 
-                    qrData: decodedText,
-                    robloxId: robloxId
+                body: JSON.stringify({
+                    qrData: rawText,
+                    robloxId: robloxId,
+                    usernameHint: usernameHint
                 }),
                 headers: { "Content-Type": "text/plain;charset=utf-8" }
             })
             .then(res => res.json())
             .then(response => {
                 if (response.result === "success") {
-                    scannedCache.add(robloxId);
+                    scannedCache.add(cacheKey);
+                    if (response.userId) scannedCache.add(String(response.userId));
+                    if (response.username) scannedCache.add("user:" + String(response.username).toLowerCase());
+
                     sessionCount++;
                     scanCountEl.innerText = sessionCount;
 
                     playTone('success');
                     statusBox.className = "success";
                     statusText.innerHTML = `<strong>✅ ABSENSI BERHASIL!</strong><br>Display: <b>${response.displayName}</b><br>User: @${response.username}`;
-                    resetScanner(1800);
-                } 
+                    resetScanner(1500);
+                }
                 else if (response.result === "duplicate") {
-                    scannedCache.add(robloxId);
+                    scannedCache.add(cacheKey);
+                    if (response.userId) scannedCache.add(String(response.userId));
                     playTone('warning');
                     statusBox.className = "warning";
                     statusText.innerHTML = `<strong>⚠️ SUDAH TERDAFTAR!</strong><br>${response.message}`;
-                    resetScanner(2200);
-                } 
+                    resetScanner(1800);
+                }
                 else {
                     playTone('error');
                     statusBox.className = "error";
-                    statusText.innerHTML = `<strong>❌ DITOLAK SERVER</strong><br>${response.message || "Gagal memproses data"}`;
-                    resetScanner(2500);
+                    statusText.innerHTML = `<strong>❌ QR TIDAK VALID</strong><br>${response.message || "Gagal memproses data"}`;
+                    resetScanner(2200);
                 }
             })
             .catch(() => {
                 playTone('error');
                 statusBox.className = "error";
                 statusText.innerHTML = "<strong>❌ KONEKSI TERPUTUS</strong><br>Periksa sinyal internet HP panitia.";
-                resetScanner(2500);
+                resetScanner(2200);
             });
         }
 
-        // Inisialisasi Fast Scanner (25 FPS + Hardware BarcodeDetector)
         const html5QrCode = new Html5Qrcode("reader", {
             experimentalFeatures: { useBarCodeDetectorIfSupported: true },
             verbose: false
         });
 
-        const config = { 
+        const config = {
             fps: 25,
             qrbox: { width: 250, height: 250 },
             aspectRatio: 1.0
