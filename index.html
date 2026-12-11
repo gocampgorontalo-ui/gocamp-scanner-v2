@@ -49,27 +49,32 @@
             transition: all 0.2s ease;
             word-break: break-word;
         }
-        .counter-badge {
+
+        /* Menu Aksi Cepat */
+        .quick-menu {
             margin-top: 12px;
-            background: #1e293b;
-            padding: 8px 16px;
-            border-radius: 20px;
-            font-size: 0.85rem;
-            color: #94a3b8;
-            border: 1px solid #334155;
-            display: flex;
-            align-items: center;
+            width: 100%;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
             gap: 8px;
         }
-        .live-dot {
-            width: 8px;
-            height: 8px;
-            background-color: #22c55e;
-            border-radius: 50%;
-            display: inline-block;
-            box-shadow: 0 0 8px #22c55e;
+        .menu-btn {
+            background: #1e293b;
+            color: #e2e8f0;
+            border: 1px solid #334155;
+            border-radius: 10px;
+            padding: 10px 8px;
+            font-size: 0.8rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.15s ease;
         }
-        .counter-badge span.count-num { color: #38bdf8; font-weight: bold; font-size: 1rem; }
+        .menu-btn:active { transform: scale(0.97); }
+        .menu-btn.muted {
+            color: #94a3b8;
+            border-color: #475569;
+            background: #0f172a;
+        }
 
         .success { border-left-color: #22c55e !important; background-color: #052e16 !important; color: #4ade80; }
         .warning { border-left-color: #f59e0b !important; background-color: #451a03 !important; color: #fbbf24; }
@@ -91,17 +96,26 @@
             <span id="status-text">Siap memindai...</span>
         </div>
 
-        <div class="counter-badge">
-            <span class="live-dot"></span>
-            Total Hadir (Realtime): <span class="count-num" id="scan-count">...</span> Peserta
+        <div class="quick-menu">
+            <button id="btn-sound" class="menu-btn" type="button">🔊 Suara: ON</button>
+            <button id="btn-camera" class="menu-btn" type="button">📷 Belakang</button>
+            <button id="btn-reset" class="menu-btn" type="button">🗑️ Reset Cache</button>
         </div>
     </div>
 
     <script>
         const WEB_APP_URL = "https://script.google.com/macros/s/AKfycbztN8gdMlQRts_6XZZq0Oxqg_GLRGwuozAFojLboHAvM7MWLV8icWB6Qyq5etW1a4-zJw/exec";
 
+        let soundEnabled = true;
+        let currentFacing = "environment"; // "environment" | "user"
+
+        const btnSound = document.getElementById("btn-sound");
+        const btnCamera = document.getElementById("btn-camera");
+        const btnReset = document.getElementById("btn-reset");
+
         const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         function playTone(type) {
+            if (!soundEnabled) return;
             if (audioCtx.state === 'suspended') audioCtx.resume();
             const osc = audioCtx.createOscillator();
             const gain = audioCtx.createGain();
@@ -139,23 +153,26 @@
 
         const statusBox = document.getElementById("status-box");
         const statusText = document.getElementById("status-text");
-        const scanCountEl = document.getElementById("scan-count");
 
-        // Fungsi sinkronisasi total hadir dari Google Sheets secara realtime
-        function syncTotalCount() {
-            fetch(WEB_APP_URL)
-                .then(res => res.json())
-                .then(data => {
-                    if (typeof data.totalCount === "number") {
-                        scanCountEl.innerText = data.totalCount;
-                    }
-                })
-                .catch(() => {});
-        }
+        btnSound.addEventListener("click", () => {
+            soundEnabled = !soundEnabled;
+            btnSound.textContent = soundEnabled ? "🔊 Suara: ON" : "🔇 Suara: OFF";
+            btnSound.classList.toggle("muted", !soundEnabled);
+        });
 
-        // Ambil total saat halaman pertama kali dibuka & update otomatis tiap 5 detik
-        syncTotalCount();
-        setInterval(syncTotalCount, 5000);
+        btnReset.addEventListener("click", () => {
+            scannedCache.clear();
+            lastScannedRaw = "";
+            lastScanTime = 0;
+            statusBox.className = "loading";
+            statusText.innerText = "Cache lokal dibersihkan. Siap scan ulang.";
+            setTimeout(() => {
+                if (!isProcessing) {
+                    statusBox.className = "";
+                    statusText.innerText = "Siap memindai...";
+                }
+            }, 1200);
+        });
 
         function extractRobloxId(text) {
             const match = text.match(/users\/(\d+)/i) || text.match(/[?&](?:userId|userid|id)=(\d+)/i) || text.match(/^(\d+)$/);
@@ -221,10 +238,6 @@
             })
             .then(res => res.json())
             .then(response => {
-                if (typeof response.totalCount === "number") {
-                    scanCountEl.innerText = response.totalCount;
-                }
-
                 if (response.result === "success") {
                     scannedCache.add(cacheKey);
                     if (response.userId) scannedCache.add(String(response.userId));
@@ -269,13 +282,33 @@
             aspectRatio: 1.0
         };
 
+        function startCamera(facingMode) {
+            return html5QrCode.start(
+                { facingMode: facingMode },
+                config,
+                onScanSuccess
+            ).then(() => {
+                currentFacing = facingMode;
+                btnCamera.textContent = facingMode === "environment" ? "📷 Belakang" : "🤳 Depan";
+            });
+        }
+
+        btnCamera.addEventListener("click", async () => {
+            const nextFacing = currentFacing === "environment" ? "user" : "environment";
+            try {
+                if (html5QrCode.isScanning) {
+                    await html5QrCode.stop();
+                }
+                await startCamera(nextFacing);
+            } catch (err) {
+                statusBox.className = "error";
+                statusText.innerText = "❌ Gagal mengganti kamera: " + err;
+            }
+        });
+
         Html5Qrcode.getCameras().then(devices => {
             if (devices && devices.length) {
-                html5QrCode.start(
-                    { facingMode: "environment" },
-                    config,
-                    onScanSuccess
-                ).catch(err => {
+                startCamera("environment").catch(err => {
                     statusBox.className = "error";
                     statusText.innerText = "❌ Gagal membuka kamera: " + err;
                 });
